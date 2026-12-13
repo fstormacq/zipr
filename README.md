@@ -79,7 +79,8 @@ uv run unzipr ./archive.zip --output ./extracted --max-size 2G
 
 Safety notes:
 - The whole archive is validated before anything is written. It is refused if a
-  member or a link would escape the destination, or if a member is stored below a link.
+  member or a link would escape the destination, if a member is stored below a link,
+  or if several links have the same name.
   Link targets are resolved as the system will resolve them, through the archive's
   other links and the links already in the destination; links that loop, or that
   use `..` from a path that does not exist yet, are refused as well.

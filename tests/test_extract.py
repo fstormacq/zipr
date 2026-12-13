@@ -116,6 +116,27 @@ def test_rejects_link_replacing_destination(tmp_path, name):
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("name", ["link", "./link"])
+def test_rejects_several_links_with_the_same_name(tmp_path, name):
+    archive = tmp_path / "archive.zip"
+    with zipfile.ZipFile(archive, "w") as zipf:
+        zipf.writestr("folder/", "")
+        make_link(zipf, "link", "/..")
+        # Fails, as 'folder' is a directory: the next link is never created.
+        make_link(zipf, "folder", ".")
+        make_link(zipf, name, "folder")
+
+    # An existing destination is written in place: nothing would be cleaned up.
+    output_directory = tmp_path / "output"
+    output_directory.mkdir()
+
+    with pytest.raises(ZiprError, match="same name"):
+        extract_archive(str(archive), str(output_directory))
+
+    assert list(output_directory.iterdir()) == []
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize(
     "links",
     [

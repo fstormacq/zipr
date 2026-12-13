@@ -125,6 +125,11 @@ def _check_members(
             f"Member(s) stored below a link in ZIP archive: {', '.join(nested_members)}"
         )
 
+    # Only the last link of each name is in 'links': the others would be created
+    # without being checked.
+    if len(links) < sum(_is_symlink(member) for member in members):
+        raise ZiprError("Several links with the same name in ZIP archive.")
+
     if "" in links:
         raise ZiprError("Link replacing the destination in ZIP archive.")
 
