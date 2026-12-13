@@ -1,8 +1,10 @@
 import os
 import shutil
 import stat
+import tempfile
 import unicodedata
 import zipfile
+import zlib
 from collections import deque
 from pathlib import Path
 
@@ -17,12 +19,47 @@ MAX_COMPRESSION_RATIO = 1100
 MAX_LINK_HOPS = 40
 
 
+# What a damaged, unsupported or contradictory archive makes zipfile, zlib and
+# the filesystem raise.
+ARCHIVE_ERRORS = (
+    zipfile.BadZipFile,
+    zlib.error,
+    NotImplementedError,
+    RuntimeError,
+    ValueError,
+    OSError,
+)
+
+
 def extract_archive(
     archive_path: str, destination: str, max_size: int | None = None
 ) -> None:
-    """Extract archive_path into destination after validating every member."""
-    destination_path = Path(destination).resolve()
+    """
+    Extract archive_path into destination after validating every member.
 
+    A new destination is all or nothing: it is extracted next to its final place,
+    then moved. An existing one is written in place, so an error may leave it
+    partially updated.
+    """
+    final_path = Path(destination).resolve()
+    try:
+        if final_path.exists():
+            _extract(archive_path, final_path, max_size)
+            return
+
+        final_path.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(
+            dir=final_path.parent, prefix=".unzipr-"
+        ) as temporary:
+            output = Path(temporary) / "output"
+            _extract(archive_path, output, max_size)
+            if output.exists():
+                output.rename(final_path)
+    except ARCHIVE_ERRORS as error:
+        raise ZiprError(f"Cannot extract the archive: {error}") from error
+
+
+def _extract(archive_path: str, destination_path: Path, max_size: int | None) -> None:
     with zipfile.ZipFile(archive_path) as zipf:
         members = zipf.infolist()
         _check_members(zipf, members, destination_path)
@@ -87,6 +124,9 @@ def _check_members(
         raise ZiprError(
             f"Member(s) stored below a link in ZIP archive: {', '.join(nested_members)}"
         )
+
+    if "" in links:
+        raise ZiprError("Link replacing the destination in ZIP archive.")
 
     targets = {name: _read_link_target(zipf, member) for name, member in links.items()}
     directories = _archive_directories(members, links)

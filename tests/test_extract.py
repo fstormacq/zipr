@@ -20,6 +20,7 @@ def test_extracts_archive(tmp_path):
     extract_archive(str(archive), str(output_directory))
 
     assert (output_directory / "nested" / "file.txt").read_text() == "test content"
+    assert sorted(tmp_path.iterdir()) == [archive, output_directory]
 
 
 @pytest.mark.integration
@@ -97,6 +98,21 @@ def test_rejects_link_escaping_destination(tmp_path, target):
         extract_archive(str(archive), str(output_directory))
 
     assert not (output_directory / "safe.txt").exists()
+
+
+@pytest.mark.integration
+@pytest.mark.parametrize("name", [".", "./", "./."])
+def test_rejects_link_replacing_destination(tmp_path, name):
+    archive = tmp_path / "archive.zip"
+    with zipfile.ZipFile(archive, "w") as zipf:
+        make_link(zipf, name, "private")
+
+    output_directory = tmp_path / "output"
+
+    with pytest.raises(ZiprError, match="replacing the destination"):
+        extract_archive(str(archive), str(output_directory))
+
+    assert not output_directory.is_symlink()
 
 
 @pytest.mark.integration
@@ -184,6 +200,32 @@ def test_rejects_member_stored_below_a_link(tmp_path):
 
     with pytest.raises(ZiprError, match="below a link"):
         extract_archive(str(archive), str(output_directory))
+
+
+@pytest.mark.integration
+def test_reports_corrupted_content(tmp_path):
+    archive = tmp_path / "archive.zip"
+    with zipfile.ZipFile(archive, "w") as zipf:
+        zipf.writestr("file.txt", "hello")
+    archive.write_bytes(archive.read_bytes().replace(b"hello", b"jello"))
+
+    with pytest.raises(ZiprError, match="Bad CRC-32"):
+        extract_archive(str(archive), str(tmp_path / "output"))
+
+    assert list(tmp_path.iterdir()) == [archive]
+
+
+@pytest.mark.integration
+def test_reports_member_stored_below_a_file(tmp_path):
+    archive = tmp_path / "archive.zip"
+    with zipfile.ZipFile(archive, "w") as zipf:
+        zipf.writestr("a", "content")
+        zipf.writestr("a/b", "content")
+
+    with pytest.raises(ZiprError, match="Cannot extract"):
+        extract_archive(str(archive), str(tmp_path / "output"))
+
+    assert list(tmp_path.iterdir()) == [archive]
 
 
 @pytest.mark.integration
