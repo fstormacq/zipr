@@ -100,6 +100,21 @@ def test_rejects_link_escaping_destination(tmp_path, target):
 
 
 @pytest.mark.integration
+@pytest.mark.parametrize("name", [".", "./", "./."])
+def test_rejects_link_replacing_destination(tmp_path, name):
+    archive = tmp_path / "archive.zip"
+    with zipfile.ZipFile(archive, "w") as zipf:
+        make_link(zipf, name, "private")
+
+    output_directory = tmp_path / "output"
+
+    with pytest.raises(ZiprError, match="replacing the destination"):
+        extract_archive(str(archive), str(output_directory))
+
+    assert not output_directory.is_symlink()
+
+
+@pytest.mark.integration
 @pytest.mark.parametrize(
     "links",
     [

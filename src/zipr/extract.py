@@ -88,6 +88,9 @@ def _check_members(
             f"Member(s) stored below a link in ZIP archive: {', '.join(nested_members)}"
         )
 
+    if "" in links:
+        raise ZiprError("Link replacing the destination in ZIP archive.")
+
     targets = {name: _read_link_target(zipf, member) for name, member in links.items()}
     directories = _archive_directories(members, links)
     folded = {_fold(name) for name in targets}, {_fold(name) for name in directories}
