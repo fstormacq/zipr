@@ -86,6 +86,9 @@ Safety notes:
 - Zip bombs are refused: the declared size must fit in `--max-size` (if given) and
   in the free disk space, and cannot exceed the 1100:1 ratio deflate is capable of.
 - File permissions (rwx) are restored; setuid, setgid and sticky bits are dropped.
+- A new output directory is all or nothing: the archive is extracted next to it and
+  moved into place at the end, so an error leaves nothing behind. An existing one is
+  written in place and may be left partially updated.
 - Existing output directories are not cleared; files with the same name are overwritten.
 
 All logs go to stderr. Colors are disabled when stderr is not a terminal or
